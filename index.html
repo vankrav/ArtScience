@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lenia Cellular Automaton</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">webgl2 cellular automaton</p>
+          <h1>Lenia</h1>
+          <p class="lede">
+            Lenia теперь считается на GPU: шейдер смешивает несколько масштабов
+            роста, транспорт и слабую подпитку, чтобы рождались сложные колонии.
+          </p>
+        </div>
+        <div class="stats" aria-live="polite">
+          <span id="fps">0 fps</span>
+          <span id="mass">масса 0.000</span>
+          <span id="regulator">регулятор 0.000</span>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <canvas id="world" width="512" height="512" aria-label="Lenia simulation"></canvas>
+
+        <aside class="panel" aria-label="Simulation controls">
+          <div class="button-row">
+            <button id="toggle" type="button">Пауза</button>
+            <button id="randomize" type="button">Случайно</button>
+            <button id="clear" type="button">Очистить</button>
+          </div>
+
+          <label>
+            Пресет
+            <select id="preset"></select>
+          </label>
+
+          <label>
+            Шаг времени <output id="dtOut"></output>
+            <input id="dt" type="range" min="0.01" max="0.35" step="0.01" />
+          </label>
+
+          <label>
+            Центр роста <output id="muOut"></output>
+            <input id="mu" type="range" min="0.05" max="0.45" step="0.001" />
+          </label>
+
+          <label>
+            Ширина роста <output id="sigmaOut"></output>
+            <input id="sigma" type="range" min="0.005" max="0.09" step="0.001" />
+          </label>
+
+          <label>
+            Радиус ядра <output id="radiusOut"></output>
+            <input id="radius" type="range" min="6" max="24" step="1" />
+          </label>
+
+          <label>
+            Размер кисти <output id="brushOut"></output>
+            <input id="brush" type="range" min="2" max="24" step="1" />
+          </label>
+
+          <label class="switch">
+            <input id="autoRegulate" type="checkbox" checked />
+            <span>Автоподдержка массы</span>
+          </label>
+
+          <label>
+            Целевая масса <output id="targetMassOut"></output>
+            <input id="targetMass" type="range" min="0.02" max="0.35" step="0.005" />
+          </label>
+
+          <div class="hint">
+            <strong>Управление:</strong> кликай или тяни, чтобы рисовать живую
+            материю. Автоподдержка мягко меняет центр и ширину роста, чтобы
+            держать среднюю массу около цели.
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
