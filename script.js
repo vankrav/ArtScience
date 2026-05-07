@@ -1,4 +1,4 @@
-const GRID_SIZE = 300;
+const GRID_SIZE = 200;
 const WORLD_CELLS = GRID_SIZE * GRID_SIZE;
 const MAX_RADIUS = 24;
 
@@ -22,6 +22,16 @@ const controls = {
   brush: document.querySelector("#brush"),
   autoRegulate: document.querySelector("#autoRegulate"),
   targetMass: document.querySelector("#targetMass"),
+  colorWarmth: document.querySelector("#colorWarmth"),
+  hueShift: document.querySelector("#hueShift"),
+  colorVariation: document.querySelector("#colorVariation"),
+  membraneStrength: document.querySelector("#membraneStrength"),
+  organelleStrength: document.querySelector("#organelleStrength"),
+  brightness: document.querySelector("#brightness"),
+  presetName: document.querySelector("#presetName"),
+  savePreset: document.querySelector("#savePreset"),
+  deletePreset: document.querySelector("#deletePreset"),
+  copyPreset: document.querySelector("#copyPreset"),
 };
 
 const outputs = {
@@ -33,7 +43,23 @@ const outputs = {
   radius: document.querySelector("#radiusOut"),
   brush: document.querySelector("#brushOut"),
   targetMass: document.querySelector("#targetMassOut"),
+  colorWarmth: document.querySelector("#colorWarmthOut"),
+  hueShift: document.querySelector("#hueShiftOut"),
+  colorVariation: document.querySelector("#colorVariationOut"),
+  membraneStrength: document.querySelector("#membraneStrengthOut"),
+  organelleStrength: document.querySelector("#organelleStrengthOut"),
+  brightness: document.querySelector("#brightnessOut"),
   regulator: document.querySelector("#regulator"),
+};
+
+const STORAGE_KEY = "lenia-user-presets-v1";
+const DEFAULT_COLORING = {
+  colorWarmth: 0.38,
+  hueShift: 0,
+  colorVariation: 0.35,
+  membraneStrength: 0.42,
+  organelleStrength: 0.82,
+  brightness: 1,
 };
 
 const presets = {
@@ -48,6 +74,7 @@ const presets = {
     persistence: 0.92,
     excitation: 0.28,
     energy: 0.0012,
+    ...DEFAULT_COLORING,
     seed: "zoo",
   },
   "Dynamic zoo": {
@@ -61,6 +88,7 @@ const presets = {
     persistence: 0.92,
     excitation: 0.28,
     energy: 0.0012,
+    ...DEFAULT_COLORING,
     seed: "zoo",
   },
   "Predator worms": {
@@ -74,6 +102,12 @@ const presets = {
     persistence: 0.88,
     excitation: 0.36,
     energy: 0.0007,
+    colorWarmth: 0.54,
+    hueShift: 0.08,
+    colorVariation: 0.55,
+    membraneStrength: 0.55,
+    organelleStrength: 1.02,
+    brightness: 1.08,
     seed: "worms",
   },
   "Coral storm": {
@@ -87,6 +121,12 @@ const presets = {
     persistence: 0.95,
     excitation: 0.42,
     energy: 0.0018,
+    colorWarmth: 0.76,
+    hueShift: 0.18,
+    colorVariation: 0.75,
+    membraneStrength: 0.35,
+    organelleStrength: 1.15,
+    brightness: 1.12,
     seed: "bloom",
   },
   Orbium: {
@@ -100,9 +140,19 @@ const presets = {
     persistence: 0.82,
     excitation: 0.08,
     energy: 0,
+    colorWarmth: 0.28,
+    hueShift: 0.62,
+    colorVariation: 0.22,
+    membraneStrength: 0.62,
+    organelleStrength: 0.55,
+    brightness: 0.95,
     seed: "orbium",
   },
 };
+
+const builtInPresetNames = new Set(Object.keys(presets));
+let userPresets = loadUserPresets();
+Object.assign(presets, userPresets);
 
 const params = {
   dt: presets["Saved organelles v1"].dt,
@@ -115,8 +165,9 @@ const params = {
   persistence: presets["Saved organelles v1"].persistence,
   excitation: presets["Saved organelles v1"].excitation,
   energy: presets["Saved organelles v1"].energy,
-  targetMass: 0.115,
+  targetMass: 0.035,
   autoRegulate: true,
+  ...DEFAULT_COLORING,
   brush: 9,
 };
 
@@ -301,6 +352,12 @@ const renderShader = `#version 300 es
 precision highp float;
 
 uniform sampler2D uState;
+uniform float uColorWarmth;
+uniform float uHueShift;
+uniform float uColorVariation;
+uniform float uMembraneStrength;
+uniform float uOrganelleStrength;
+uniform float uBrightness;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -308,18 +365,31 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
 
-vec3 palette(float value, float edge, float organs, float nucleus) {
+vec3 hsv2rgb(vec3 c) {
+  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+vec3 palette(float value, float edge, float organs, float nucleus, float colorSeed) {
   vec3 background = vec3(0.012, 0.012, 0.018);
-  vec3 cytoplasm = vec3(0.24, 0.42, 0.34) * value + vec3(0.035, 0.045, 0.055);
-  vec3 membrane = vec3(0.50, 0.62, 0.70);
-  vec3 organelle = mix(vec3(1.0, 0.48, 0.16), vec3(0.86, 0.20, 0.58), organs);
-  vec3 core = vec3(1.0, 0.78, 0.25);
+  vec3 coolCytoplasm = vec3(0.18, 0.36, 0.42);
+  vec3 warmCytoplasm = vec3(0.48, 0.34, 0.20);
+  float localHue = fract(uHueShift + colorSeed * uColorVariation);
+  vec3 variedCytoplasm = hsv2rgb(vec3(localHue, 0.45 + 0.22 * uColorVariation, 0.42));
+  vec3 variedMembrane = hsv2rgb(vec3(fract(localHue + 0.08), 0.30 + 0.22 * uColorVariation, 0.72));
+  vec3 variedOrganelle = hsv2rgb(vec3(fract(localHue + 0.38 + organs * 0.12), 0.78, 1.0));
+  vec3 variedCore = hsv2rgb(vec3(fract(localHue + 0.16), 0.72, 1.0));
+  vec3 cytoplasmBase = mix(coolCytoplasm, warmCytoplasm, uColorWarmth);
+  vec3 cytoplasm = mix(cytoplasmBase, variedCytoplasm, uColorVariation * 0.55) * value + vec3(0.035, 0.045, 0.055);
+  vec3 membrane = mix(mix(vec3(0.42, 0.58, 0.72), vec3(0.78, 0.54, 0.42), uColorWarmth), variedMembrane, uColorVariation * 0.6);
+  vec3 organelle = mix(mix(vec3(1.0, 0.48, 0.16), vec3(0.86, 0.20, 0.58), organs + uColorWarmth * 0.35), variedOrganelle, uColorVariation * 0.72);
+  vec3 core = mix(mix(vec3(1.0, 0.78, 0.25), vec3(1.0, 0.42, 0.18), uColorWarmth), variedCore, uColorVariation * 0.5);
 
   vec3 color = mix(background, cytoplasm, smoothstep(0.015, 0.45, value));
-  color = mix(color, membrane, edge * 0.42);
-  color = mix(color, organelle, organs * 0.82);
-  color = mix(color, core, nucleus * 0.72);
-  return color;
+  color = mix(color, membrane, edge * uMembraneStrength);
+  color = mix(color, organelle, organs * uOrganelleStrength);
+  color = mix(color, core, nucleus * uOrganelleStrength * 0.88);
+  return color * uBrightness;
 }
 
 void main() {
@@ -345,7 +415,8 @@ void main() {
   vec2 nucleusCell = fract(cell / 18.0) - 0.5;
   float nucleus = interior * smoothstep(0.26, 0.02, length(nucleusCell)) * smoothstep(0.42, 0.9, value);
 
-  vec3 color = palette(value, edge, organs, nucleus);
+  float colorSeed = hash(floor(cell / 19.0)) * 0.65 + hash(organCell) * 0.35;
+  vec3 color = palette(value, edge, organs, nucleus, colorSeed);
   outColor = vec4(color, 1.0);
 }`;
 
@@ -510,6 +581,12 @@ function render() {
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, activeTexture());
   gl.uniform1i(gl.getUniformLocation(renderProgram, "uState"), 0);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uColorWarmth"), params.colorWarmth);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uHueShift"), params.hueShift);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uColorVariation"), params.colorVariation);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uMembraneStrength"), params.membraneStrength);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uOrganelleStrength"), params.organelleStrength);
+  gl.uniform1f(gl.getUniformLocation(renderProgram, "uBrightness"), params.brightness);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
 
@@ -660,7 +737,7 @@ function readMass() {
   }
 
   const normalizedMass = mass / WORLD_CELLS;
-  outputs.mass.textContent = `масса ${normalizedMass.toFixed(3)}`;
+  outputs.mass.textContent = `масса ${normalizedMass.toFixed(4)}`;
   updateRegulator(normalizedMass);
 }
 
@@ -675,10 +752,13 @@ function updateRegulator(currentMass) {
     return;
   }
 
+  const relativeScale = Math.max(0.012, params.targetMass);
   const error = params.targetMass - currentMass;
-  regulator.integral = clamp(regulator.integral + error * 0.08, -0.12, 0.12);
+  const normalizedError = clamp(error / relativeScale, -1.5, 1.5);
+  const lowMassGain = params.targetMass < 0.04 ? 0.42 : 1;
+  regulator.integral = clamp(regulator.integral + normalizedError * 0.012 * lowMassGain, -0.16, 0.16);
 
-  const correction = clamp(error * 1.65 + regulator.integral * 0.55, -0.22, 0.22);
+  const correction = clamp(normalizedError * 0.045 * lowMassGain + regulator.integral * 0.18, -0.09, 0.09);
   const positive = Math.max(0, correction);
   const negative = Math.max(0, -correction);
 
@@ -686,7 +766,62 @@ function updateRegulator(currentMass) {
   regulator.mu = clamp(params.mu - correction * 0.085, 0.05, 0.45);
   regulator.sigma = clamp(params.sigma * (1 + positive * 5.4 - negative * 1.6), 0.005, 0.09);
   regulator.energy = clamp(params.energy + positive * 0.012 - negative * 0.004, 0, 0.018);
-  outputs.regulator.textContent = `регулятор ${correction >= 0 ? "+" : ""}${correction.toFixed(3)}`;
+  outputs.regulator.textContent = `регулятор ${correction >= 0 ? "+" : ""}${correction.toFixed(4)}`;
+}
+
+function loadUserPresets() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+function persistUserPresets() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(userPresets));
+}
+
+function currentPresetSnapshot(seed = presets[controls.preset.value]?.seed || "zoo") {
+  return {
+    dt: params.dt,
+    mu: params.mu,
+    sigma: params.sigma,
+    radius: params.radius,
+    rings: [...params.rings],
+    ringCount: params.ringCount,
+    complexity: params.complexity,
+    persistence: params.persistence,
+    excitation: params.excitation,
+    energy: params.energy,
+    targetMass: params.targetMass,
+    autoRegulate: params.autoRegulate,
+    colorWarmth: params.colorWarmth,
+    hueShift: params.hueShift,
+    colorVariation: params.colorVariation,
+    membraneStrength: params.membraneStrength,
+    organelleStrength: params.organelleStrength,
+    brightness: params.brightness,
+    seed,
+  };
+}
+
+function normalizePresetName(name) {
+  return name.trim().replace(/\s+/g, " ").slice(0, 48);
+}
+
+function renderPresetOptions(selectedName = controls.preset.value) {
+  controls.preset.replaceChildren();
+
+  for (const name of Object.keys(presets)) {
+    const option = document.createElement("option");
+    option.value = name;
+    option.textContent = builtInPresetNames.has(name) ? name : `* ${name}`;
+    controls.preset.append(option);
+  }
+
+  controls.preset.value = presets[selectedName] ? selectedName : "Saved organelles v1";
+  controls.deletePreset.disabled = builtInPresetNames.has(controls.preset.value);
 }
 
 function setPreset(name) {
@@ -702,6 +837,14 @@ function setPreset(name) {
     persistence: preset.persistence,
     excitation: preset.excitation,
     energy: preset.energy,
+    targetMass: preset.targetMass ?? params.targetMass,
+    autoRegulate: preset.autoRegulate ?? params.autoRegulate,
+    colorWarmth: preset.colorWarmth ?? DEFAULT_COLORING.colorWarmth,
+    hueShift: preset.hueShift ?? DEFAULT_COLORING.hueShift,
+    colorVariation: preset.colorVariation ?? DEFAULT_COLORING.colorVariation,
+    membraneStrength: preset.membraneStrength ?? DEFAULT_COLORING.membraneStrength,
+    organelleStrength: preset.organelleStrength ?? DEFAULT_COLORING.organelleStrength,
+    brightness: preset.brightness ?? DEFAULT_COLORING.brightness,
   });
 
   regulator.integral = 0;
@@ -709,6 +852,8 @@ function setPreset(name) {
   regulator.mu = params.mu;
   regulator.sigma = params.sigma;
   regulator.energy = params.energy;
+  controls.presetName.value = builtInPresetNames.has(name) ? `${name} copy` : name;
+  controls.deletePreset.disabled = builtInPresetNames.has(name);
   syncControls();
   rebuildKernelSum();
   seedWorld(preset.seed);
@@ -722,13 +867,25 @@ function syncControls() {
   controls.brush.value = params.brush;
   controls.autoRegulate.checked = params.autoRegulate;
   controls.targetMass.value = params.targetMass;
+  controls.colorWarmth.value = params.colorWarmth;
+  controls.hueShift.value = params.hueShift;
+  controls.colorVariation.value = params.colorVariation;
+  controls.membraneStrength.value = params.membraneStrength;
+  controls.organelleStrength.value = params.organelleStrength;
+  controls.brightness.value = params.brightness;
 
   outputs.dt.textContent = params.dt.toFixed(2);
   outputs.mu.textContent = params.mu.toFixed(3);
   outputs.sigma.textContent = params.sigma.toFixed(3);
   outputs.radius.textContent = params.radius;
   outputs.brush.textContent = params.brush;
-  outputs.targetMass.textContent = params.targetMass.toFixed(3);
+  outputs.targetMass.textContent = params.targetMass.toFixed(4);
+  outputs.colorWarmth.textContent = params.colorWarmth.toFixed(2);
+  outputs.hueShift.textContent = params.hueShift.toFixed(2);
+  outputs.colorVariation.textContent = params.colorVariation.toFixed(2);
+  outputs.membraneStrength.textContent = params.membraneStrength.toFixed(2);
+  outputs.organelleStrength.textContent = params.organelleStrength.toFixed(2);
+  outputs.brightness.textContent = params.brightness.toFixed(2);
 }
 
 function animate(now) {
@@ -755,12 +912,7 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 
-Object.keys(presets).forEach((name) => {
-  const option = document.createElement("option");
-  option.value = name;
-  option.textContent = name;
-  controls.preset.append(option);
-});
+renderPresetOptions("Saved organelles v1");
 
 controls.toggle.addEventListener("click", () => {
   running = !running;
@@ -789,6 +941,13 @@ for (const key of ["dt", "mu", "sigma", "brush"]) {
   });
 }
 
+for (const key of ["colorWarmth", "hueShift", "colorVariation", "membraneStrength", "organelleStrength", "brightness"]) {
+  controls[key].addEventListener("input", () => {
+    params[key] = Number(controls[key].value);
+    syncControls();
+  });
+}
+
 controls.radius.addEventListener("input", () => {
   params.radius = Number(controls.radius.value);
   syncControls();
@@ -806,6 +965,46 @@ controls.targetMass.addEventListener("input", () => {
   params.targetMass = Number(controls.targetMass.value);
   regulator.integral = 0;
   syncControls();
+});
+
+controls.savePreset.addEventListener("click", () => {
+  const name = normalizePresetName(controls.presetName.value);
+  if (!name || builtInPresetNames.has(name)) {
+    controls.presetName.value = builtInPresetNames.has(name) ? `${name} copy` : "";
+    return;
+  }
+
+  userPresets[name] = currentPresetSnapshot();
+  presets[name] = userPresets[name];
+  persistUserPresets();
+  renderPresetOptions(name);
+  setPreset(name);
+});
+
+controls.copyPreset.addEventListener("click", () => {
+  const baseName = normalizePresetName(controls.presetName.value || controls.preset.value || "preset");
+  let name = `${baseName} copy`;
+  let index = 2;
+
+  while (presets[name]) {
+    name = `${baseName} copy ${index}`;
+    index += 1;
+  }
+
+  controls.presetName.value = name;
+});
+
+controls.deletePreset.addEventListener("click", () => {
+  const name = controls.preset.value;
+  if (builtInPresetNames.has(name)) {
+    return;
+  }
+
+  delete userPresets[name];
+  delete presets[name];
+  persistUserPresets();
+  renderPresetOptions("Saved organelles v1");
+  setPreset("Saved organelles v1");
 });
 
 canvas.addEventListener("pointerdown", (event) => {

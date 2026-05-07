@@ -71,13 +71,59 @@
 
           <label>
             Целевая масса <output id="targetMassOut"></output>
-            <input id="targetMass" type="range" min="0.02" max="0.35" step="0.005" />
+            <input id="targetMass" type="range" min="0.001" max="0.12" step="0.001" />
           </label>
+
+          <div class="section-title">Раскраска</div>
+
+          <label>
+            Теплота цвета <output id="colorWarmthOut"></output>
+            <input id="colorWarmth" type="range" min="0" max="1" step="0.01" />
+          </label>
+
+          <label>
+            Оттенок <output id="hueShiftOut"></output>
+            <input id="hueShift" type="range" min="0" max="1" step="0.01" />
+          </label>
+
+          <label>
+            Разброс цвета <output id="colorVariationOut"></output>
+            <input id="colorVariation" type="range" min="0" max="1.5" step="0.01" />
+          </label>
+
+          <label>
+            Мембрана <output id="membraneStrengthOut"></output>
+            <input id="membraneStrength" type="range" min="0" max="1.5" step="0.01" />
+          </label>
+
+          <label>
+            Органеллы <output id="organelleStrengthOut"></output>
+            <input id="organelleStrength" type="range" min="0" max="1.6" step="0.01" />
+          </label>
+
+          <label>
+            Яркость <output id="brightnessOut"></output>
+            <input id="brightness" type="range" min="0.45" max="1.8" step="0.01" />
+          </label>
+
+          <div class="section-title">Сохранение</div>
+
+          <label>
+            Имя пресета
+            <input id="presetName" type="text" placeholder="мой пресет" />
+          </label>
+
+          <div class="button-row">
+            <button id="savePreset" type="button">Сохранить</button>
+            <button id="deletePreset" type="button">Удалить</button>
+            <button id="copyPreset" type="button">Копия</button>
+          </div>
 
           <div class="hint">
             <strong>Управление:</strong> кликай или тяни, чтобы рисовать живую
             материю. Автоподдержка мягко меняет центр и ширину роста, чтобы
-            держать среднюю массу около цели.
+            держать среднюю массу около цели. Сохранённые пресеты лежат в этом
+            браузере и переживают перезагрузку страницы.
           </div>
         </aside>
       </section>

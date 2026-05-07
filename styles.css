@@ -150,7 +150,8 @@ canvas {
 }
 
 button,
-select {
+select,
+input[type="text"] {
   border: 1px solid rgba(126, 231, 200, 0.34);
   border-radius: 12px;
   background: rgba(126, 231, 200, 0.08);
@@ -163,7 +164,8 @@ button {
 }
 
 button:hover,
-select:hover {
+select:hover,
+input[type="text"]:focus {
   border-color: rgba(126, 231, 200, 0.72);
 }
 
@@ -187,6 +189,16 @@ output {
 input[type="range"] {
   width: 100%;
   accent-color: var(--accent);
+}
+
+.section-title {
+  border-top: 1px solid var(--panel-border);
+  padding-top: 14px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .hint {
